@@ -29,6 +29,7 @@ namespace Akka.Persistence.MongoDb.Journal
     {
         private static readonly BsonTimestamp ZeroTimestamp = new(0);
         private static readonly ClientSessionOptions EmptySessionOptions = new();
+        private static readonly IImmutableList<Exception?> SingleWriteSuccess = ImmutableList<Exception?>.Empty.Add(null);
 
         private readonly MongoDbJournalSettings _settings;
         // ReSharper disable InconsistentNaming
@@ -87,7 +88,7 @@ namespace Akka.Persistence.MongoDb.Journal
             return _mongoDatabase_DoNotUseDirectly;
         }
         
-        private async Task<IMongoCollection<JournalEntry>> GetJournalCollection(CancellationToken token)
+        private async ValueTask<IMongoCollection<JournalEntry>> GetJournalCollection(CancellationToken token)
         {
             if (_journalCollection_DoNotUseDirectly is not null)
                 return _journalCollection_DoNotUseDirectly;
@@ -333,33 +334,56 @@ namespace Akka.Persistence.MongoDb.Journal
         
         protected override async Task<IImmutableList<Exception?>> WriteMessagesAsync(IEnumerable<AtomicWrite> messages, CancellationToken cancellationToken)
         {
-            var writeMessages = messages.Select(message => ((IImmutableList<IPersistentRepresentation>)message.Payload)
-                .Select(ToJournalEntry).ToArray()
-            ).ToArray();
-            
-            // Nothing to write, return immediately
-            if(writeMessages.Length == 0)
+            // Apply adapters and serialize the whole request before starting any database work.
+            JournalEntry? single = null;
+            List<JournalEntry[]>? batches = null;
+            foreach (var message in messages)
+            {
+                var payloads = (IImmutableList<IPersistentRepresentation>)message.Payload;
+                if (single is null && batches is null && payloads.Count == 1)
+                {
+                    single = ToJournalEntry(payloads[0]);
+                    continue;
+                }
+
+                if (batches is null)
+                {
+                    batches = new List<JournalEntry[]>();
+                    if (single is not null)
+                        batches.Add([single]);
+                }
+
+                var entries = new JournalEntry[payloads.Count];
+                var index = 0;
+                foreach (var payload in payloads)
+                    entries[index++] = ToJournalEntry(payload);
+                batches.Add(entries);
+            }
+
+            if (batches is null && single is null)
                 return ImmutableList<Exception?>.Empty;
 
             using var unitedCts = CreatePerCallCts(cancellationToken);
             var journalCollection = await GetJournalCollection(unitedCts.Token);
+            if (batches is not null)
+                return await WriteBatchesAsync(journalCollection, batches, unitedCts.Token);
 
-            if (writeMessages.Length == 1 && writeMessages[0].Length == 1)
+            // A single document insert is atomic without a transaction.
+            try
             {
-                // Optimization, we don't need to use any transactions if there is only one message to be persisted. 
-                // https://www.mongodb.com/docs/manual/core/write-operations-atomicity/#atomicity-and-transactions
-                try
-                {
-                    await journalCollection.InsertOneAsync(writeMessages[0][0], new InsertOneOptions(), unitedCts.Token);
-                }
-                catch (Exception e)
-                {
-                    return ImmutableList.Create<Exception?>([e]);
-                }
-                return ImmutableList.Create<Exception?>([null]);
+                await journalCollection.InsertOneAsync(single!, cancellationToken: unitedCts.Token);
+                return SingleWriteSuccess;
             }
-            
-            return await MaybeWriteWithTransaction(async (session, ct) =>
+            catch (Exception e)
+            {
+                return ImmutableList.Create<Exception?>([e]);
+            }
+        }
+
+        private Task<IImmutableList<Exception?>> WriteBatchesAsync(IMongoCollection<JournalEntry> journalCollection,
+            List<JournalEntry[]> writeMessages, CancellationToken cancellationToken)
+        {
+            return MaybeWriteWithTransaction<IImmutableList<Exception?>>(async (session, ct) =>
             {
                 var insertManyOptions = new InsertManyOptions { IsOrdered = true };
                 var insertOneOptions = new InsertOneOptions();
@@ -369,7 +393,7 @@ namespace Akka.Persistence.MongoDb.Journal
                 //https://www.mongodb.com/docs/manual/core/transactions-production-consideration/#oplog-size-limit
                 //https://www.mongodb.com/docs/manual/reference/limits/#mongodb-limits-and-thresholds
                 //16MB: if is bigger than this that means you do it one by one. LET'S TALK ABOUT THIS
-                var exceptions = new Exception?[writeMessages.Length];
+                var exceptions = new Exception?[writeMessages.Count];
                 var writeTasks = writeMessages.Select(journalEntries =>
                     {
                         if (session is not null)
@@ -394,7 +418,7 @@ namespace Akka.Persistence.MongoDb.Journal
                 }
                 
                 return exceptions.ToImmutableArray();
-            }, unitedCts.Token);
+            }, cancellationToken);
         }
 
         protected override async Task DeleteMessagesToAsync(string persistenceId, long toSequenceNr, CancellationToken cancellationToken)
