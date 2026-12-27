@@ -1,15 +1,22 @@
 #### 1.6.0-rc.1 December 27th 2026 ####
 
-Built against [Akka.NET 1.6.0-rc.1](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-rc.1), including the Akka.Persistence.Hosting packages.
+Built against [Akka.NET 1.6.0-rc.1](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-rc.1) and `Akka.Persistence.Hosting` 1.6.0-rc.1. This release includes the changes from the unpublished `1.6.0-beta10` tag. The previous published preview was `1.6.0-beta3`.
 
-Akka.NET now requires an explicit serializer binding for persisted event and snapshot types by default when they use Akka serialization. Register bindings for those types or set `akka.actor.serialization-settings.allow-unregistered-types = true` to retain the Newtonsoft.Json fallback. See the [Akka.NET v1.6 upgrade guide](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.1/GETTING_STARTED_V1.6.md).
+**Upgrading from 1.5.71 or an earlier 1.6 preview**
+
+* Both packages target .NET 10. Stay on the 1.5.x line for older runtimes.
+* Akka.NET now requires a serializer binding by default for persisted events and snapshots that use Akka serialization. Register bindings for application types or set `akka.actor.serialization-settings.allow-unregistered-types = true` to retain the Newtonsoft.Json fallback. [Akka.NET #9311](https://github.com/akkadotnet/akka.net/pull/9311)
+* The default Akka.NET `Ask` timeout is now five seconds. Pass an explicit timeout for requests that need longer or set `akka.actor.ask-timeout = infinite` to restore the previous default. [Akka.NET #9273](https://github.com/akkadotnet/akka.net/pull/9273)
+* Akka.NET Serialization V2 now uses MessagePack 4.1.1. Update any pinned MessagePack version and rebuild custom formatters against the new version. [Akka.NET #9228](https://github.com/akkadotnet/akka.net/pull/9228)
+
+See the [Akka.NET v1.6 upgrade guide](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.1/GETTING_STARTED_V1.6.md) and [breaking changes](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.1/BREAKING_CHANGES_V1.6.md).
 
 #### 1.6.0-beta10 December 17th 2026 ####
 
 Built against Akka.NET 1.6.0-beta10.
 
 * [Bump Akka.NET and Akka.Hosting to 1.6.0-beta10](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-beta10). Akka.NET 1.6.0-beta10 changes the default `Ask` timeout from infinite to 5 seconds and moves Serialization V2 to MessagePack 4.1.1. See [Akka.NET v1.6 breaking changes](https://github.com/akkadotnet/akka.net/blob/dev/BREAKING_CHANGES_V1.6.md).
-* NuGet sorts 1.6.0-beta10 below 1.6.0-beta2 through 1.6.0-beta9. Reference this version explicitly: an update to "latest" does not offer it.
+* This tag did not produce published NuGet packages.
 
 #### 1.6.0-beta3 October 7th 2026 ####
 
