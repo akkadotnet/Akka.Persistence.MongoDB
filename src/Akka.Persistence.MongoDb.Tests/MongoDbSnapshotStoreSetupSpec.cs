@@ -36,6 +36,8 @@ namespace Akka.Persistence.MongoDb.Tests
         private static Config CreateSpecConfig()
         {
             var specString = @"
+                # Match the TCK defaults when constructing the ActorSystem via setup.
+                akka.actor.serialization-settings.allow-unregistered-types = on
                 akka.test.single-expect-default = 3s
                 akka.persistence {
                     publish-plugin-commands = on

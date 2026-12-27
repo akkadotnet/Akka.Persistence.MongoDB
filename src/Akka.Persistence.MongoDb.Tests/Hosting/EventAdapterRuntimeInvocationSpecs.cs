@@ -107,6 +107,12 @@ public class EventAdapterRuntimeInvocationSpecs : Akka.Hosting.TestKit.TestKit, 
 
     protected override void ConfigureAkka(AkkaConfigurationBuilder builder, IServiceProvider provider)
     {
+        builder.AddHocon(
+            $$"""
+              akka.actor.serialization-bindings."{{typeof(TestEvent).AssemblyQualifiedName}}" = json
+              """,
+            HoconAddMode.Prepend);
+
         builder.WithMongoDbPersistence(
             connectionString: _fixture.ConnectionString,
             journalBuilder: journal =>
