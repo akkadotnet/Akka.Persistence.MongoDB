@@ -176,6 +176,7 @@ namespace Akka.Persistence.MongoDb.Tests
         private static Config CreateSpecConfig(DatabaseFixture databaseFixture, int id)
         {
             var specString = @"
+                akka.actor.serialization-bindings.""" + typeof(RealMsg).AssemblyQualifiedName + @""" = json
                 akka.test.single-expect-default = 10s
                 akka.persistence {
                     publish-plugin-commands = on
