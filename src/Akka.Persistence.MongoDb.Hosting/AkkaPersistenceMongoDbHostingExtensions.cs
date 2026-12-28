@@ -215,7 +215,13 @@ public static class AkkaPersistenceMongoDbHostingExtensions
         Action<AkkaPersistenceJournalBuilder>? journalBuilder = null,
         Action<AkkaPersistenceSnapshotBuilder>? snapshotBuilder = null)
     {
-        return (journalOptions, snapshotOptions) switch
+        // with dynamic type loading on, the HOCON class picks the store, so callbacks can keep seeing the user's own options
+        var dynamicTypeLoading = !AppContext.TryGetSwitch("Akka.DynamicTypeLoading", out var enabled) || enabled;
+        SnapshotOptions? registered = snapshotOptions is MongoDbGridFsSnapshotOptions gridFs && !dynamicTypeLoading
+            ? new GridFsSnapshotRegistration(gridFs)
+            : snapshotOptions;
+
+        return (journalOptions, registered) switch
         {
             (null, null) =>
                 throw new ArgumentException(
@@ -228,11 +234,11 @@ public static class AkkaPersistenceMongoDbHostingExtensions
 
             (null, _) =>
                 builder
-                    .WithSnapshot(snapshotOptions, snapshotBuilder),
+                    .WithSnapshot(registered, snapshotBuilder),
 
             (_, _) =>
                 builder
-                    .WithJournalAndSnapshot(journalOptions, snapshotOptions, journalBuilder, snapshotBuilder)
+                    .WithJournalAndSnapshot(journalOptions, registered, journalBuilder, snapshotBuilder)
                     .AddHocon(MongoDbPersistence.DefaultConfiguration(), HoconAddMode.Append),
         };
     }

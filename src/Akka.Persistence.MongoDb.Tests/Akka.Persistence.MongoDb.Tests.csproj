@@ -24,6 +24,11 @@
     <PackageReference Include="Mongo2Go" />
   </ItemGroup>
 
+  <!-- Run the Hosting specs with dynamic type loading off: dotnet test -p:AkkaDynamicTypeLoading=false -->
+  <ItemGroup Condition="'$(AkkaDynamicTypeLoading)' == 'false'">
+    <RuntimeHostConfigurationOption Include="Akka.DynamicTypeLoading" Value="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Akka.Persistence.MongoDb.Hosting\Akka.Persistence.MongoDb.Hosting.csproj" />
     <ProjectReference Include="..\Akka.Persistence.MongoDb\Akka.Persistence.MongoDb.csproj" />

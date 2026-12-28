@@ -8,7 +8,7 @@ using Akka.Persistence.MongoDb.Snapshot;
 #nullable enable
 namespace Akka.Persistence.MongoDb.Hosting;
 
-public class MongoDbSnapshotOptions : SnapshotOptions
+public class MongoDbSnapshotOptions : SnapshotOptions<MongoDbSnapshotStore>
 {
     private static readonly Config Default = MongoDbPersistence.DefaultConfiguration()
         .GetConfig(MongoDbSnapshotSettings.SnapshotStoreConfigPath);

@@ -96,7 +96,9 @@ public static class MongoDbConnectivityCheckExtensions
     {
         // Get options from builder - this is the Akka.Hosting 1.5.55.1 simplified API
         // First try MongoDbSnapshotOptions, then GridFS
-        if (builder.Options is MongoDbSnapshotOptions snapshotOptions)
+        // WithMongoDbPersistence wraps the GridFS options when dynamic type loading is off
+        var builderOptions = builder.Options is GridFsSnapshotRegistration registered ? registered.Options : builder.Options;
+        if (builderOptions is MongoDbSnapshotOptions snapshotOptions)
         {
             if (string.IsNullOrWhiteSpace(snapshotOptions.ConnectionString))
                 throw new ArgumentException("ConnectionString must be set on MongoDbSnapshotOptions");
@@ -109,7 +111,7 @@ public static class MongoDbConnectivityCheckExtensions
 
             return builder.WithCustomHealthCheck(registration);
         }
-        else if (builder.Options is MongoDbGridFsSnapshotOptions gridFsOptions)
+        else if (builderOptions is MongoDbGridFsSnapshotOptions gridFsOptions)
         {
             if (string.IsNullOrWhiteSpace(gridFsOptions.ConnectionString))
                 throw new ArgumentException("ConnectionString must be set on MongoDbGridFsSnapshotOptions");

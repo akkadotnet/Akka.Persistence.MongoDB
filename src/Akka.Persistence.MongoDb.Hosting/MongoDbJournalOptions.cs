@@ -3,11 +3,13 @@ using System.Text;
 using Akka.Configuration;
 using Akka.Hosting;
 using Akka.Persistence.Hosting;
+using Akka.Persistence.MongoDb.Journal;
+using Akka.Persistence.MongoDb.Query;
 
 #nullable enable
 namespace Akka.Persistence.MongoDb.Hosting;
 
-public class MongoDbJournalOptions : JournalOptions
+public class MongoDbJournalOptions : JournalOptions<MongoDbJournal, MongoDbReadJournalProvider>
 {
     private static readonly Config Default = MongoDbPersistence.DefaultConfiguration()
         .GetConfig(MongoDbJournalSettings.JournalConfigPath);
@@ -70,6 +72,8 @@ public class MongoDbJournalOptions : JournalOptions
 
     public override string Identifier { get; set; }
     protected override Config InternalDefaultConfig { get; } = Default;
+
+    protected override string ReadJournalPluginId => MongoDbReadJournal.Identifier;
 
     protected override StringBuilder Build(StringBuilder sb)
     {
