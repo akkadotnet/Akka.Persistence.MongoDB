@@ -7,7 +7,7 @@
     * [Getting Started](#getting-started)
     * [Health Check Support](#health-check-support)
 - [Large Snapshot Store Support](#large-snapshot-store-support)
-    * [Configuring `MongoDbGridFSSnapshotStore`](#configuring-mongodbgridfssnapshotstore)
+    * [Configuring `MongoDbGridFsSnapshotStore`](#configuring-mongodbgridfssnapshotstore)
 - [Performance Benchmarks](#performance-benchmarks)
 
 # Akka.Persistence.MongoDB
@@ -327,20 +327,20 @@ For complete documentation and examples, see the [Akka.Persistence.MongoDb.Hosti
 
 # Large Snapshot Store Support
 
-MongoDb limits the size of documents it can store to 16 megabytes. If you know you will need to store snapshots larger than 16 megabytes, you can use the `Akka.Persistence.MongoDb.Snapshot.MongoDbGridFSSnapshotStore` snapshot store plugin.
+MongoDb limits the size of documents it can store to 16 megabytes. If you know you will need to store snapshots larger than 16 megabytes, you can use the `Akka.Persistence.MongoDb.Snapshot.MongoDbGridFsSnapshotStore` snapshot store plugin.
 
 > [!NOTE]
 >
-> `MongoDbGridFSSnapshotStore` is not designed for normal snapshot store plugin, it does not support transaction and read/write operations are slower on this plugin. Only use this plugin if you are having 16 megabyte limit problem.
+> `MongoDbGridFsSnapshotStore` is not designed for normal snapshot store plugin, it does not support transaction and read/write operations are slower on this plugin. Only use this plugin if you are having 16 megabyte limit problem.
 
-Note that `MongoDbGridFSSnapshotStore` is considered as advanced optional plugin and it will not get an `Akka.Hosting` support. You will need to use HOCON configuration to use this plugin.
+With Akka.Hosting, pass a `MongoDbGridFsSnapshotOptions` to `WithMongoDbPersistence`. Otherwise, configure it in HOCON.
 
-## Configuring `MongoDbGridFSSnapshotStore`
+## Configuring `MongoDbGridFsSnapshotStore`
 
 You will need to override the `class` property of the snapshot store `mongodb` HOCON settings to use this plugin. If you're using a custom snapshot-store plugin identifier, then you will need to change that instead. Note that the `use-write-transaction` setting is ignored on this plugin.
 
 ```
-akka.persistence.snapshot-store.mongodb.class = "Akka.Persistence.MongoDb.Snapshot.MongoDbGridFSSnapshotStore, Akka.Persistence.MongoDb"
+akka.persistence.snapshot-store.mongodb.class = "Akka.Persistence.MongoDb.Snapshot.MongoDbGridFsSnapshotStore, Akka.Persistence.MongoDb"
 ```
 
 # Performance Benchmarks

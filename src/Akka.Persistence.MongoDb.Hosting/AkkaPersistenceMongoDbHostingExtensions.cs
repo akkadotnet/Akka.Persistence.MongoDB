@@ -215,7 +215,9 @@ public static class AkkaPersistenceMongoDbHostingExtensions
         Action<AkkaPersistenceJournalBuilder>? journalBuilder = null,
         Action<AkkaPersistenceSnapshotBuilder>? snapshotBuilder = null)
     {
-        SnapshotOptions? registered = snapshotOptions is MongoDbGridFsSnapshotOptions gridFs
+        // with dynamic type loading on, the HOCON class picks the store, so callbacks can keep seeing the user's own options
+        var dynamicTypeLoading = !AppContext.TryGetSwitch("Akka.DynamicTypeLoading", out var enabled) || enabled;
+        SnapshotOptions? registered = snapshotOptions is MongoDbGridFsSnapshotOptions gridFs && !dynamicTypeLoading
             ? new GridFsSnapshotRegistration(gridFs)
             : snapshotOptions;
 

@@ -96,7 +96,7 @@ public static class MongoDbConnectivityCheckExtensions
     {
         // Get options from builder - this is the Akka.Hosting 1.5.55.1 simplified API
         // First try MongoDbSnapshotOptions, then GridFS
-        // WithMongoDbPersistence wraps the GridFS options
+        // WithMongoDbPersistence wraps the GridFS options when dynamic type loading is off
         var builderOptions = builder.Options is GridFsSnapshotRegistration registered ? registered.Options : builder.Options;
         if (builderOptions is MongoDbSnapshotOptions snapshotOptions)
         {

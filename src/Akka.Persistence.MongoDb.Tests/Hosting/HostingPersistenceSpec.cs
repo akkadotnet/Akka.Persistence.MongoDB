@@ -129,6 +129,8 @@ public class GenericHostingPersistenceSpec : HostingPersistenceSpecBase, IClassF
 [Collection("MongoDbSpec")]
 public class GridFsHostingPersistenceSpec : HostingPersistenceSpecBase, IClassFixture<DatabaseFixture>
 {
+    private object _callbackOptions;
+
     public GridFsHostingPersistenceSpec(ITestOutputHelper output, DatabaseFixture fixture)
         : base(output, fixture.ConnectionString)
     {
@@ -148,7 +150,11 @@ public class GridFsHostingPersistenceSpec : HostingPersistenceSpecBase, IClassFi
         builder.WithMongoDbPersistence(
             new MongoDbJournalOptions { ConnectionString = ConnectionString },
             snapshotOptions,
-            snapshotBuilder: snapshot => snapshot.WithConnectivityCheck());
+            snapshotBuilder: snapshot =>
+            {
+                _callbackOptions = snapshot.Options;
+                snapshot.WithConnectivityCheck();
+            });
     }
 
     [Fact]
@@ -156,9 +162,36 @@ public class GridFsHostingPersistenceSpec : HostingPersistenceSpecBase, IClassFi
     {
         Assert.Equal((0L, 1L), await PersistAndRecover());
 
+        // callbacks see the user's own options, unless dynamic type loading is off
+        var dynamicTypeLoading = !AppContext.TryGetSwitch("Akka.DynamicTypeLoading", out var enabled) || enabled;
+        Assert.Equal(dynamicTypeLoading, _callbackOptions is MongoDbGridFsSnapshotOptions);
+
         var check = Assert.Single(Host.Services.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations,
             r => r.Tags.Contains("snapshot-store"));
         Assert.Equal("Akka.Persistence.MongoDB.SnapshotStore.mongodb.Connectivity", check.Name);
         Assert.Equal(new[] { "akka", "connectivity", "mongodb", "persistence", "snapshot-store" }, check.Tags.Order());
+    }
+}
+
+[Collection("MongoDbSpec")]
+public class GridFsSnapshotOnlyHostingPersistenceSpec : HostingPersistenceSpecBase, IClassFixture<DatabaseFixture>
+{
+    public GridFsSnapshotOnlyHostingPersistenceSpec(ITestOutputHelper output, DatabaseFixture fixture)
+        : base(output, fixture.ConnectionString)
+    {
+    }
+
+    protected override void ConfigureAkka(AkkaConfigurationBuilder builder, IServiceProvider provider)
+    {
+        builder
+            .WithMongoDbPersistence(new MongoDbJournalOptions { ConnectionString = ConnectionString })
+            .WithMongoDbPersistence(snapshotOptions: new MongoDbGridFsSnapshotOptions(true, "large") { ConnectionString = ConnectionString });
+    }
+
+    [Fact]
+    public async Task GridFs_snapshot_options_should_work_alone_with_a_custom_identifier()
+    {
+        Assert.Equal((0L, 1L), await PersistAndRecover());
+        Assert.Equal("akka.persistence.snapshot-store.large", Sys.Settings.Config.GetString("akka.persistence.snapshot-store.plugin"));
     }
 }
