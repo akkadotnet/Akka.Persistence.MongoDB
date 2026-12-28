@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Akka.Actor;
 using Akka.Hosting;
@@ -9,6 +10,7 @@ using Akka.Persistence.Journal;
 using Akka.Persistence.MongoDb.Hosting;
 using Akka.Persistence.MongoDb.Query;
 using Akka.Persistence.Query;
+using Akka.Serialization;
 using Akka.Streams;
 using Akka.Streams.Dsl;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -38,6 +40,19 @@ public class EventAdapterRuntimeInvocationSpecs : Akka.Hosting.TestKit.TestKit, 
     {
         public TestEvent(string data) { Data = data; }
         public string Data { get; }
+    }
+
+    public sealed class TestEventSerializer : SerializerWithStringManifest
+    {
+        public TestEventSerializer(ExtendedActorSystem system) : base(system) { }
+
+        public override int Identifier => 9001;
+
+        public override string Manifest(object o) => "test-event";
+
+        public override byte[] ToBinary(object obj) => Encoding.UTF8.GetBytes(((TestEvent)obj).Data);
+
+        public override object FromBinary(byte[] bytes, string manifest) => new TestEvent(Encoding.UTF8.GetString(bytes));
     }
 
     /// <summary>
@@ -107,11 +122,8 @@ public class EventAdapterRuntimeInvocationSpecs : Akka.Hosting.TestKit.TestKit, 
 
     protected override void ConfigureAkka(AkkaConfigurationBuilder builder, IServiceProvider provider)
     {
-        builder.AddHocon(
-            $$"""
-              akka.actor.serialization-bindings."{{typeof(TestEvent).AssemblyQualifiedName}}" = json
-              """,
-            HoconAddMode.Prepend);
+        // registered in code: there is no JSON serializer with dynamic type loading off
+        builder.WithCustomSerializer("test-event", new[] { typeof(TestEvent) }, system => new TestEventSerializer(system));
 
         builder.WithMongoDbPersistence(
             connectionString: _fixture.ConnectionString,

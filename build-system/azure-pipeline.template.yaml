@@ -66,6 +66,11 @@ jobs:
         displayName: 'Run tests'
         continueOnError: true # Allow continuation even if tests fail
 
+      # The Hosting specs again, with dynamic type loading off. This rebuilds the test project.
+      - script: dotnet test -c Release -p:AkkaDynamicTypeLoading=false --filter "FullyQualifiedName~.Tests.Hosting." --logger:trx --results-directory TestResults src/Akka.Persistence.MongoDb.Tests/Akka.Persistence.MongoDb.Tests.csproj
+        displayName: 'Run Hosting tests with dynamic type loading off'
+        continueOnError: true # reported by the last step, like the run above
+
       - task: PublishTestResults@2
         inputs:
           testResultsFormat: VSTest

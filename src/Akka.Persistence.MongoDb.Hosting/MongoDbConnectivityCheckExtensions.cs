@@ -95,38 +95,24 @@ public static class MongoDbConnectivityCheckExtensions
         IEnumerable<string>? tags = null)
     {
         // Get options from builder - this is the Akka.Hosting 1.5.55.1 simplified API
-        // First try MongoDbSnapshotOptions, then GridFS
-        if (builder.Options is MongoDbSnapshotOptions snapshotOptions)
+        var (connectionString, identifier) = builder.Options switch
         {
-            if (string.IsNullOrWhiteSpace(snapshotOptions.ConnectionString))
-                throw new ArgumentException("ConnectionString must be set on MongoDbSnapshotOptions");
+            MongoDbSnapshotOptions options => (options.ConnectionString, options.Identifier),
+            MongoDbGridFsSnapshotOptions options => (options.ConnectionString, options.Identifier),
+            _ => throw new InvalidOperationException(
+                $"Options must be either {nameof(MongoDbSnapshotOptions)} or {nameof(MongoDbGridFsSnapshotOptions)}")
+        };
 
-            var registration = new AkkaHealthCheckRegistration(
-                name ?? $"Akka.Persistence.MongoDB.SnapshotStore.{snapshotOptions.Identifier}.Connectivity",
-                new MongoDbSnapshotStoreConnectivityCheck(snapshotOptions.ConnectionString!, snapshotOptions.Identifier),
-                unHealthyStatus,
-                tags ?? new[] { "akka", "persistence", "mongodb", "snapshot-store", "connectivity" });
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new ArgumentException("ConnectionString must be set on the snapshot options");
 
-            return builder.WithCustomHealthCheck(registration);
-        }
-        else if (builder.Options is MongoDbGridFsSnapshotOptions gridFsOptions)
-        {
-            if (string.IsNullOrWhiteSpace(gridFsOptions.ConnectionString))
-                throw new ArgumentException("ConnectionString must be set on MongoDbGridFsSnapshotOptions");
+        var registration = new AkkaHealthCheckRegistration(
+            name ?? $"Akka.Persistence.MongoDB.SnapshotStore.{identifier}.Connectivity",
+            new MongoDbSnapshotStoreConnectivityCheck(connectionString, identifier),
+            unHealthyStatus,
+            tags ?? new[] { "akka", "persistence", "mongodb", "snapshot-store", "connectivity" });
 
-            var registration = new AkkaHealthCheckRegistration(
-                name ?? $"Akka.Persistence.MongoDB.GridFsSnapshotStore.{gridFsOptions.Identifier}.Connectivity",
-                new MongoDbGridFsSnapshotStoreConnectivityCheck(gridFsOptions.ConnectionString!, gridFsOptions.Identifier),
-                unHealthyStatus,
-                tags ?? new[] { "akka", "persistence", "mongodb", "gridfs", "snapshot-store", "connectivity" });
-
-            return builder.WithCustomHealthCheck(registration);
-        }
-        else
-        {
-            throw new InvalidOperationException(
-                $"Options must be either {nameof(MongoDbSnapshotOptions)} or {nameof(MongoDbGridFsSnapshotOptions)}");
-        }
+        return builder.WithCustomHealthCheck(registration);
     }
 
     /// <summary>
