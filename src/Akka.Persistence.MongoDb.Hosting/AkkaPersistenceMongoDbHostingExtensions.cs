@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Runtime.CompilerServices;
 using Akka.Actor;
 using Akka.Hosting;
 using Akka.Persistence.Hosting;
@@ -215,35 +214,12 @@ public static class AkkaPersistenceMongoDbHostingExtensions
         MongoDbSnapshotOptions? snapshotOptions = null,
         Action<AkkaPersistenceJournalBuilder>? journalBuilder = null,
         Action<AkkaPersistenceSnapshotBuilder>? snapshotBuilder = null)
-        => AddMongoDbPersistence(builder, journalOptions, snapshotOptions, journalBuilder, snapshotBuilder);
-
-    /// <summary>
-    ///     Adds Akka.Persistence.MongoDb support to this <see cref="ActorSystem"/> with the GridFS snapshot store.
-    /// </summary>
-    /// <param name="builder">The builder instance being configured.</param>
-    /// <param name="journalOptions">Used to configure the journal plugin.</param>
-    /// <param name="snapshotOptions">Used to configure the GridFS snapshot store plugin.</param>
-    /// <param name="journalBuilder">Configures event adapters and health checks for the journal.</param>
-    /// <param name="snapshotBuilder">Configures health checks for the snapshot store.</param>
-    /// <returns>The same <see cref="AkkaConfigurationBuilder"/> instance originally passed in.</returns>
-    // the lower priority keeps a call that passes a null snapshotOptions on the overload above
-    [OverloadResolutionPriority(-1)]
-    public static AkkaConfigurationBuilder WithMongoDbPersistence(
-        this AkkaConfigurationBuilder builder,
-        MongoDbJournalOptions? journalOptions = null,
-        MongoDbGridFsSnapshotOptions? snapshotOptions = null,
-        Action<AkkaPersistenceJournalBuilder>? journalBuilder = null,
-        Action<AkkaPersistenceSnapshotBuilder>? snapshotBuilder = null)
-        => AddMongoDbPersistence(builder, journalOptions, snapshotOptions, journalBuilder, snapshotBuilder);
-
-    private static AkkaConfigurationBuilder AddMongoDbPersistence(
-        AkkaConfigurationBuilder builder,
-        MongoDbJournalOptions? journalOptions,
-        SnapshotOptions? snapshotOptions,
-        Action<AkkaPersistenceJournalBuilder>? journalBuilder,
-        Action<AkkaPersistenceSnapshotBuilder>? snapshotBuilder)
     {
-        return (journalOptions, snapshotOptions) switch
+        SnapshotOptions? registered = snapshotOptions is MongoDbGridFsSnapshotOptions gridFs
+            ? new GridFsSnapshotRegistration(gridFs)
+            : snapshotOptions;
+
+        return (journalOptions, registered) switch
         {
             (null, null) =>
                 throw new ArgumentException(
@@ -256,11 +232,11 @@ public static class AkkaPersistenceMongoDbHostingExtensions
 
             (null, _) =>
                 builder
-                    .WithSnapshot(snapshotOptions, snapshotBuilder),
+                    .WithSnapshot(registered, snapshotBuilder),
 
             (_, _) =>
                 builder
-                    .WithJournalAndSnapshot(journalOptions, snapshotOptions, journalBuilder, snapshotBuilder)
+                    .WithJournalAndSnapshot(journalOptions, registered, journalBuilder, snapshotBuilder)
                     .AddHocon(MongoDbPersistence.DefaultConfiguration(), HoconAddMode.Append),
         };
     }

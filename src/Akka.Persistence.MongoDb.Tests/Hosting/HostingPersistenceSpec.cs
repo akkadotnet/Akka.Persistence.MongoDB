@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Akka.Actor;
 using Akka.Hosting;
@@ -14,6 +15,10 @@ using Akka.Persistence.MongoDb.Query;
 using Akka.Persistence.Query;
 using Akka.Streams;
 using Akka.Streams.Dsl;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Xunit;
@@ -129,16 +134,31 @@ public class GridFsHostingPersistenceSpec : HostingPersistenceSpecBase, IClassFi
     {
     }
 
+    protected override void ConfigureServices(HostBuilderContext context, IServiceCollection services)
+    {
+        base.ConfigureServices(context, services);
+        services.AddHealthChecks();
+    }
+
     protected override void ConfigureAkka(AkkaConfigurationBuilder builder, IServiceProvider provider)
     {
+        // the store follows the options instance, not the variable's type
+        MongoDbSnapshotOptions snapshotOptions = new MongoDbGridFsSnapshotOptions { ConnectionString = ConnectionString };
+
         builder.WithMongoDbPersistence(
             new MongoDbJournalOptions { ConnectionString = ConnectionString },
-            new MongoDbGridFsSnapshotOptions { ConnectionString = ConnectionString });
+            snapshotOptions,
+            snapshotBuilder: snapshot => snapshot.WithConnectivityCheck());
     }
 
     [Fact]
     public async Task GridFs_snapshot_options_should_use_the_GridFs_store()
     {
         Assert.Equal((0L, 1L), await PersistAndRecover());
+
+        var check = Assert.Single(Host.Services.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations,
+            r => r.Tags.Contains("snapshot-store"));
+        Assert.Equal("Akka.Persistence.MongoDB.SnapshotStore.mongodb.Connectivity", check.Name);
+        Assert.Equal(new[] { "akka", "connectivity", "mongodb", "persistence", "snapshot-store" }, check.Tags.Order());
     }
 }
