@@ -8,6 +8,7 @@ using System;
 using System.Threading.Tasks;
 using Akka.Actor;
 using Akka.Hosting;
+using Akka.Persistence.Hosting;
 using Akka.Persistence.MongoDb.Hosting;
 using Akka.Persistence.MongoDb.Query;
 using Akka.Persistence.Query;
@@ -89,6 +90,32 @@ public class HostingPersistenceSpec : HostingPersistenceSpecBase, IClassFixture<
 
     [Fact]
     public async Task Snapshot_options_should_use_the_snapshot_store()
+    {
+        Assert.Equal((1L, 0L), await PersistAndRecover());
+    }
+}
+
+/// <summary>
+/// The generic Akka.Persistence.Hosting methods don't add the plugin's default HOCON, so the read journal has to
+/// bring its own defaults.
+/// </summary>
+[Collection("MongoDbSpec")]
+public class GenericHostingPersistenceSpec : HostingPersistenceSpecBase, IClassFixture<DatabaseFixture>
+{
+    public GenericHostingPersistenceSpec(ITestOutputHelper output, DatabaseFixture fixture)
+        : base(output, fixture.ConnectionString)
+    {
+    }
+
+    protected override void ConfigureAkka(AkkaConfigurationBuilder builder, IServiceProvider provider)
+    {
+        builder.WithJournalAndSnapshot(
+            new MongoDbJournalOptions { ConnectionString = ConnectionString },
+            new MongoDbSnapshotOptions { ConnectionString = ConnectionString });
+    }
+
+    [Fact]
+    public async Task Read_journal_should_see_events_without_the_plugin_extension_method()
     {
         Assert.Equal((1L, 0L), await PersistAndRecover());
     }

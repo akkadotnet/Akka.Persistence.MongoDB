@@ -17,7 +17,8 @@ namespace Akka.Persistence.MongoDb.Query
         public MongoDbReadJournalProvider(ExtendedActorSystem system, Config config)
         {
             _system = system;
-            _config = config;
+            // with dynamic type loading off, nothing adds these defaults unless the plugin's extension method ran
+            _config = config.WithFallback(MongoDbPersistence.DefaultConfiguration().GetConfig(MongoDbReadJournal.Identifier));
         }
 
         /// <summary>
