@@ -1,3 +1,20 @@
+#### 1.6.0-rc.2 December 29th 2026 ####
+
+Built against [Akka.NET 1.6.0-rc.2](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-rc.2) and `Akka.Persistence.Hosting` 1.6.0-rc.2. The format of stored events and snapshots is unchanged.
+
+**Changes since 1.6.0-rc.1**
+
+* [Make the Hosting options work with dynamic type loading off](https://github.com/akkadotnet/Akka.Persistence.MongoDB/pull/530) - `WithMongoDbPersistence` now works when the `Akka.DynamicTypeLoading` switch is off. With the switch off, pass GridFS options to `WithMongoDbPersistence`; the generic `WithSnapshot` and `WithJournalAndSnapshot` don't support them. A snapshot callback then sees a wrapper in `builder.Options` instead of your `MongoDbGridFsSnapshotOptions`. This does not add Native AOT support, because MongoDB.Driver still creates its serializers by reflection. ([#530](https://github.com/akkadotnet/Akka.Persistence.MongoDB/pull/530), fixes [#505](https://github.com/akkadotnet/Akka.Persistence.MongoDB/issues/505))
+* [Fall back to the default read journal settings](https://github.com/akkadotnet/Akka.Persistence.MongoDB/pull/530) - A custom read journal section that left out `max-buffer-size` or `refresh-interval` returned no events and no error. Missing settings now use the plugin's defaults, with the switch on or off. ([#530](https://github.com/akkadotnet/Akka.Persistence.MongoDB/pull/530))
+
+**Akka.NET changes that affect this plugin**
+
+* **Behavior change:** When the journal or snapshot store is unhealthy, the `WithHealthCheck()` check now reports the status you pass to it, which defaults to `Degraded`. It used to report `Unhealthy` whatever you passed. ASP.NET Core answers `Degraded` with HTTP 200 by default, so pass `HealthStatus.Unhealthy` if a probe must fail when the store is down. The separate `WithConnectivityCheck()` is unchanged. [Akka.NET #9355](https://github.com/akkadotnet/akka.net/pull/9355)
+* **Behavior change:** When two `WithCustomSerializer` calls bind the same type, the last one now wins, and a `SerializationSetup` added with `AddSetup` is kept. Before a rolling upgrade, check for types bound twice and for setups that were being dropped, because new events and snapshots can be written with a different serializer. Keep the old serializer registered so existing data stays readable. [Akka.NET #9379](https://github.com/akkadotnet/akka.net/pull/9379)
+* **Breaking change:** The two-argument `SnapshotMetadata` constructor is gone. Use the one that takes a timestamp. [Akka.NET #9375](https://github.com/akkadotnet/akka.net/pull/9375)
+
+See the [Akka.NET v1.6 upgrade guide](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.2/GETTING_STARTED_V1.6.md) and [breaking changes](https://github.com/akkadotnet/akka.net/blob/1.6.0-rc.2/BREAKING_CHANGES_V1.6.md).
+
 #### 1.6.0-rc.1 December 27th 2026 ####
 
 Built against [Akka.NET 1.6.0-rc.1](https://github.com/akkadotnet/akka.net/releases/tag/1.6.0-rc.1) and `Akka.Persistence.Hosting` 1.6.0-rc.1. This release includes the changes from the unpublished `1.6.0-beta10` tag. The previous published preview was `1.6.0-beta3`.
